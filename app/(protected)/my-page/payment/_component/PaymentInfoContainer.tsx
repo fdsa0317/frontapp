@@ -14,6 +14,7 @@ import MyPageSideNav from "../../_component/MyPageSideNav";
 import MyPageToast from "../../_component/MyPageToast";
 import useToast from "../../_component/useToast";
 import { inputClass, labelClass, secondaryButtonClass, sectionTitleClass } from "../../edit/_component/fieldStyle";
+import CancelSubscriptionModal from "./CancelSubscriptionModal";
 
 // 2026-12-30 형식
 const toDate = (iso: string | null | undefined) => {
@@ -54,20 +55,22 @@ export default function PaymentInfoContainer() {
     const premium = isPremium(subscription);
     const cancelScheduled = premium && !!subscription?.cancelAtPeriodEnd;
 
+    // 구독 해지 팝업 열림 여부
+    const [isCancelOpen, setIsCancelOpen] = useState(false);
+
     // 구독 해지 (이용 종료일까지는 계속 사용)
     const cancelMutation = useMutation({
         mutationFn: cancelSubscription,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["mySubscription"] });
+            setIsCancelOpen(false);
             showToast("구독 해지를 신청했어요");
         },
         onError: (error) => window.alert(error.message),
     });
 
-    const handleCancel = () => {
-        if (!window.confirm(`구독을 해지할까요?\n${toDate(subscription?.periodEnd)}까지는 계속 이용할 수 있어요.`)) return;
-        cancelMutation.mutate();
-    };
+    // 구독 해지 버튼 → 확인 팝업 열기 (실제 해지는 팝업의 해지하기에서)
+    const handleCancel = () => setIsCancelOpen(true);
 
     // 결제 수단 입력값
     const [cardNumber, setCardNumber] = useState("");
@@ -127,6 +130,14 @@ export default function PaymentInfoContainer() {
     return (
         <main className="mx-auto w-[90%] max-w-[1440px] pb-20 pt-43">
             <MyPageToast message={message} />
+            {isCancelOpen && (
+                <CancelSubscriptionModal
+                    periodEnd={toDate(subscription?.periodEnd)}
+                    isPending={cancelMutation.isPending}
+                    onClose={() => setIsCancelOpen(false)}
+                    onConfirm={() => cancelMutation.mutate()}
+                />
+            )}
 
             <section className="border-b border-ink-900 pb-17.5">
                 <p className="text-[15px] leading-normal text-ink-400">
